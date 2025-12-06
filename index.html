@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Virus Simulator — Educational Demo</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#58a6ff; --good:#24c46c; --bad:#ff5c5c;
+      --muted:#90a0b8; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body{background:linear-gradient(180deg,var(--bg),#071021); color:#e6eef8; margin:0; padding:28px; min-height:100vh;}
+    .wrap{max-width:980px;margin:0 auto}
+    header{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+    h1{margin:0;font-size:20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:18px;border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,0.6); margin-bottom:14px;}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .files{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px}
+    .file{padding:10px;border-radius:10px;background:#07121c;border:1px solid rgba(255,255,255,0.03);display:flex;justify-content:space-between;align-items:center}
+    .status{font-weight:700;padding:6px 8px;border-radius:8px;font-size:12px}
+    .infected{background:linear-gradient(90deg,#3b0f0f,#5c1a1a);color:var(--bad)}
+    .clean{background:linear-gradient(90deg,#072917,#0a3d2a);color:var(--good)}
+    .quarantined{background:linear-gradient(90deg,#3b2f07,#5c4a0a); color:#ffd27a}
+    button{background:var(--accent);color:#071530;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    footer{color:var(--muted);font-size:13px;margin-top:10px}
+    .log{background:#041226;padding:10px;border-radius:10px;height:160px;overflow:auto;font-family:monospace;font-size:13px;border:1px solid rgba(255,255,255,0.02)}
+    .controls{display:flex;gap:8px;align-items:center}
+    .danger{color:var(--bad);font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44'><rect rx='8' width='44' height='44' fill='%2358a6ff'/><text x='50%' y='55%' font-size='22' text-anchor='middle' font-family='Arial' fill='white'>VS</text></svg>" alt="logo" />
+      <div>
+        <h1>Virus Simulator — Educational (Safe)</h1>
+        <div style="color:var(--muted);font-size:13px">This page simulates infection & cleanup. <strong>It will not access or change any real files.</strong></div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700">Simulated Host</div>
+              <div style="color:var(--muted);font-size:13px">Local demo environment — safe for classrooms</div>
+            </div>
+            <div class="controls">
+              <button id="startSpread">Start Simulated Spread</button>
+              <button id="stopSpread" class="ghost">Stop</button>
+              <button id="reset" class="ghost">Reset</button>
+            </div>
+          </div>
+
+          <div class="files" id="fileList" aria-live="polite" style="margin-top:14px"></div>
+        </div>
+
+        <aside style="width:340px;min-width:260px">
+          <div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="font-weight:700">Actions</div>
+              <div style="color:var(--muted);font-size:13px">Simulated only</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button id="scan">Run Simulated Scan</button>
+              <button id="quarantine" class="ghost">Quarantine Selected</button>
+              <button id="delete" class="ghost danger">Delete Selected</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px">
+            <div style="font-weight:700;margin-bottom:8px">Event Log</div>
+            <div id="log" class="log" role="log" aria-live="polite"></div>
+          </div>
+
+          <div>
+            <div style="font-weight:700">Summary</div>
+            <div style="margin-top:8px;color:var(--muted)">
+              <div>Infected: <span id="countInfected">0</span></div>
+              <div>Quarantined: <span id="countQuarantine">0</span></div>
+              <div>Clean: <span id="countClean">0</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="font-weight:700;margin-bottom:8px">Learning Notes (Do NOT use to create real malware)</div>
+      <ul style="color:var(--muted);line-height:1.5">
+        <li>This demo models a few concepts: infection vector, stealthy spread, detection (scan), quarantine, and removal.</li>
+        <li>Real malware analysis is performed in isolated virtual machines and labs with legal clearance. Never download or run unknown files on your main system.</li>
+        <li>To protect real systems: keep software up-to-date, use reputable antivirus, enable two-factor authentication, and backup data.</li>
+      </ul>
+      <footer>Use this simulator to explain concepts in reports or presentations.</footer>
+    </section>
+  </div>
+
+  <script>
+    /****************************************************************
+     * Harmless educational virus simulator
+     * - This script only manipulates UI state and an internal array
+     * - It does NOT access local files, network (beyond loading this page),
+     *   or system resources. Safe to run locally in your browser.
+     ****************************************************************/
+
+    // Simulated files on the "host"
+    const initialFiles = [
+      {id:1, name:"finance_report_2025.xlsx", status:"clean"},
+      {id:2, name:"resume_shaban.docx", status:"clean"},
+      {id:3, name:"invoice_march.pdf", status:"clean"},
+      {id:4, name:"mobile_backup.db", status:"clean"},
+      {id:5, name:"photos_archive.zip", status:"clean"},
+      {id:6, name:"web_config.json", status:"clean"},
+      {id:7, name:"notes.txt", status:"clean"},
+      {id:8, name:"app_setup.exe", status:"clean"},
+    ];
+
+    let files = [];
+    let spreadInterval = null;
+    const fileListEl = document.getElementById('fileList');
+    const logEl = document.getElementById('log');
+
+    // Utility to log events
+    function log(msg){
+      const time = new Date().toLocaleTimeString();
+      logEl.innerHTML = `<div>[${time}] ${escapeHtml(msg)}</div>` + logEl.innerHTML;
+    }
+
+    // Escape to avoid any injection (defensive)
+    function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // Render the file cards
+    function renderFiles(){
+      fileListEl.innerHTML = '';
+      files.forEach(f=>{
+        const div = document.createElement('div');
+        div.className = 'file';
+        div.dataset.id = f.id;
+        div.innerHTML = `
+          <div style="flex:1">
+            <div style="font-weight:700">${escapeHtml(f.name)}</div>
+            <div style="font-size:12px;color:var(--muted)">${f.size || (Math.floor(Math.random()*900)+100)} KB</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            <div class="status ${f.status === 'infected' ? 'infected' : f.status==='quarantined' ? 'quarantined' : 'clean'}">${f.status}</div>
+            <div style="display:flex;gap:6px">
+              <label style="font-size:12px;color:var(--muted)"><input type="checkbox" class="sel" data-id="${f.id}"> select</label>
+            </div>
+          </div>
+        `;
+        fileListEl.appendChild(div);
+      });
+      updateSummary();
+    }
+
+    function updateSummary(){
+      const infected = files.filter(f=>f.status==='infected').length;
+      const quarantined = files.filter(f=>f.status==='quarantined').length;
+      const clean = files.filter(f=>f.status==='clean').length;
+      document.getElementById('countInfected').textContent = infected;
+      document.getElementById('countQuarantine').textContent = quarantined;
+      document.getElementById('countClean').textContent = clean;
+    }
+
+    // Start a fresh simulation
+    function resetSimulation(){
+      files = initialFiles.map(f=> ({...f}));
+      // Seed one infected file
+      files[ Math.floor(Math.random()*files.length) ].status = 'infected';
+      renderFiles();
+      log('Simulation reset. One file seeded as infected.');
+    }
+
+    // Simulate spread: randomly attempt to infect a clean file
+    function startSpread(){
+      if (spreadInterval) return;
+      spreadInterval = setInterval(()=>{
+        // 30% chance each tick to try to spread
+        if (Math.random() < 0.3){
+          const cleanFiles = files.filter(f=>f.status==='clean');
+          if (cleanFiles.length === 0) return;
+          // pick a random clean file to infect
+          const victim = cleanFiles[ Math.floor(Math.random()*cleanFiles.length) ];
+          // small chance infection is stealthy: mark as "infected" but with low log visibility
+          victim.status = 'infected';
+          log(`Simulated infection: ${victim.name} marked infected.`);
+          renderFiles();
+        }
+      }, 2000); // tick every 2 seconds
+      log('Simulated spread started.');
+      document.getElementById('startSpread').disabled = true;
+      document.getElementById('stopSpread').disabled = false;
+    }
+
+    function stopSpread(){
+      if (spreadInterval) {
+        clearInterval(spreadInterval);
+        spreadInterval = null;
+        log('Simulated spread stopped.');
+      }
+      document.getElementById('startSpread').disabled = false;
+      document.getElementById('stopSpread').disabled = true;
+    }
+
+    // Simulated scan that probabilistically detects infected files
+    function simulatedScan(){
+      log('Simulated scan started...');
+      const infectedNow = files.filter(f=>f.status==='infected');
+      // Simulate detection: catches 70% of infected files
+      infectedNow.forEach(f=>{
+        if (Math.random() < 0.7){
+          // detection -> mark as quarantined
+          f.status = 'quarantined';
+          log(`Detected and quarantined: ${f.name}`);
+        } else {
+          log(`Scan missed (stealthy): ${f.name}`);
+        }
+      });
+      // also random false positive: 10% chance to quarantine a clean file
+      const cleanFiles = files.filter(f=>f.status==='clean');
+      cleanFiles.forEach(f=>{
+        if (Math.random() < 0.10){
+          f.status = 'quarantined';
+          log(`False positive (quarantined): ${f.name}`);
+        }
+      });
+      renderFiles();
+      log('Simulated scan completed.');
+    }
+
+    // Get selected files
+    function getSelected(){
+      const checkboxes = Array.from(document.querySelectorAll('.sel:checked'));
+      const ids = checkboxes.map(cb => Number(cb.dataset.id));
+      return files.filter(f=>ids.includes(f.id));
+    }
+
+    // Quarantine selected (simulated)
+    function quarantineSelected(){
+      const sel = getSelected();
+      if (sel.length === 0){ log('No files selected for quarantine.'); return; }
+      sel.forEach(f=>{
+        if (f.status !== 'quarantined'){
+          f.status = 'quarantined';
+          log(`Quarantined: ${f.name}`);
+        } else {
+          log(`Already quarantined: ${f.name}`);
+        }
+      });
+      renderFiles();
+    }
+
+    // "Delete" selected (simulated) — permanently removes from the UI list (still safe)
+    function deleteSelected(){
+      const sel = getSelected();
+      if (sel.length === 0){ log('No files selected for deletion.'); return; }
+      // Confirm within the simulation (not a real confirmation) — mimic safety checks
+      if (!confirm(`This is a simulation. Permanently remove ${sel.length} simulated file(s) from the simulated host?`)) {
+        log('Deletion canceled by user (simulation).');
+        return;
+      }
+      const idsToRemove = sel.map(f=>f.id);
+      files = files.filter(f=>!idsToRemove.includes(f.id));
+      log(`Simulated deletion: removed ${sel.length} file(s) from the simulated host.`);
+      renderFiles();
+    }
+
+    // Wire up UI
+    document.getElementById('startSpread').addEventListener('click', startSpread);
+    document.getElementById('stopSpread').addEventListener('click', stopSpread);
+    document.getElementById('reset').addEventListener('click', ()=>{ stopSpread(); resetSimulation(); });
+    document.getElementById('scan').addEventListener('click', simulatedScan);
+    document.getElementById('quarantine').addEventListener('click', quarantineSelected);
+    document.getElementById('delete').addEventListener('click', deleteSelected);
+
+    // Initialize
+    resetSimulation();
+    document.getElementById('stopSpread').disabled = true;
+  </script>
+</body>
+</html>
